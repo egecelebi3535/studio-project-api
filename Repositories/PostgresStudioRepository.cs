@@ -69,6 +69,29 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         ("name", name), ("id", id));
     public void UpdateMonthlyFee(int id, decimal amount) => Update("UPDATE studio.members SET monthly_fee = @amount WHERE id = @id",
         ("amount", amount), ("id", id));
+    
+    public void DeleteMember(int id)
+    {
+        // Supabase veritabanına yeni bir bağlantı açar. "using" sayesinde metot bitince bağlantı otomatik kapanır.
+        using var connection = dataSource.OpenConnection();
+        // Bir transaction başlatır: aşağıdaki üç silme işlemi ya hep birlikte uygulanır ya da hiçbiri uygulanmaz.
+        using var transaction = connection.BeginTransaction();
+        // Çalıştırılacak üç SQL sorgusu. Sıra önemli: önce üyeye bağlı kayıtlar, en son üyenin kendisi silinir.
+        // Ters sırada silinirse veritabanı foreign key hatası verir
+        string[] commands =
+        [
+            "DELETE FROM studio.enrollments WHERE member_id = @id",
+            "DELETE FROM studio.membership_dues WHERE member_id = @id",
+            "DELETE FROM studio.members WHERE id = @id"
+        ];
+        foreach (var sql in commands)
+        {
+            using var command = new NpgsqlCommand(sql, connection, transaction);
+            command.Parameters.AddWithValue("id", id);
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
 
     // Üye ders kayıtları
     public IReadOnlyList<Enrollment> GetEnrollments(int memberId) => Query("""

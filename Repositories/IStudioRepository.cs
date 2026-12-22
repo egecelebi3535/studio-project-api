@@ -26,6 +26,9 @@ public interface IStudioRepository
     void UpdateMemberName(int id, string name);
     void UpdateMonthlyFee(int id, decimal amount);
 
+    // Üyeyi ve ona bağlı ders kayıtlarıyla aidatlarını id ile siler (aynı adlı başka üyeler etkilenmez).
+    void DeleteMember(int id);
+
     // Üye ders kayıtları
     IReadOnlyList<Enrollment> GetEnrollments(int memberId);
     void ReplaceEnrollments(int memberId, IReadOnlyList<int> lessonTypeIds);

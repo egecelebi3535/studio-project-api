@@ -103,6 +103,18 @@ public class MockStudioRepository : IStudioRepository
         }
     }
 
+    // Üyeyi bellekteki listelerden siler: önce ders kayıtları ve aidatlar, en son üyenin kendisi.
+    public void DeleteMember(int id)
+    {
+        // Aynı anda gelen iki istek listeleri bozmasın diye kilitler.
+        lock (gate)
+        {
+            enrollments.RemoveAll(x => x.MemberId == id); // üyenin ders kayıtları
+            dues.RemoveAll(x => x.MemberId == id);        // üyenin aidatları
+            members.RemoveAll(x => x.Id == id);           // üyenin kendisi
+        }
+    }
+
     // Üye ders kayıtları
     public IReadOnlyList<Enrollment> GetEnrollments(int memberId)
     {

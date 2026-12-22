@@ -20,6 +20,19 @@ public class MemberService(IStudioRepository repository)
         return GetById(id);
     }
 
+    // Verilen id'ye sahip üyeyi siler ve silinen üyenin bilgisini döndürür.
+    public MemberDto Delete(int id)
+    {
+        // Üyenin var olup olmadığını kontrol eder. Yoksa "Üye bulunamadı." hatası fırlatır ve API 404 döner.
+        var member = GetRequiredMember(id);
+
+        // Silme işini Repository katmanına devreder. Service veritabanını bilmez, sadece Repository'yi çağırır.
+        repository.DeleteMember(id);
+
+        // Silinen üyenin bilgisini DTO olarak döndürür. Arayüz bu bilgiyle "X silindi" mesajı gösterebilir.
+        return ToDto(member);
+    }
+
     internal Member GetRequiredMember(int id) => repository.GetMember(id) ?? throw new KeyNotFoundException("Üye bulunamadı.");
     private static MemberDto ToDto(Member member) => new(member.Id, member.Name);
 
