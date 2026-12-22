@@ -83,4 +83,11 @@ public class MembersController(
     {
         return Ok(fees.UpdateDue(id, period, request));
     }
+
+    // Hatalı dönem aidatını silme. Adres: DELETE /api/members/deleteMemberDue/{id}/{period}
+    [HttpDelete("deleteMemberDue/{id:int}/{period}")]
+    public ActionResult<MembershipDueDto> DeleteDue(int id, string period)
+    {
+        return Ok(fees.DeleteDue(id, period));
+    }
 }

@@ -13,11 +13,30 @@ public interface IStudioRepository
     void UpdateTrainer(Trainer trainer);
     IReadOnlyList<LessonType> GetLessonTypes();
 
+    // Salon, eğitmen ve ders türü ekleme / ad güncelleme / silme
+    Room AddRoom(string name);
+    void UpdateRoomName(int id, string name);
+    void DeleteRoom(int id);
+    Trainer AddTrainer(string name, decimal hourlyFee);
+    void UpdateTrainerName(int id, string name);
+    void DeleteTrainer(int id);
+    LessonType AddLessonType(string name);
+    void UpdateLessonTypeName(int id, string name);
+    // Ders türü silinince üyelerin o derse ait seçimleri de kaldırılır.
+    void DeleteLessonType(int id);
+
     // Ders programı
     IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null);
     Session? GetSession(int id);
     Session AddSession(Session session);
     void UpdateSession(Session session);
+    // Oturumu id ile siler (oturuma bağlı başka kayıt yoktur).
+    void DeleteSession(int id);
+
+    // Üye–oturum kayıtları (oturuma katılacak üyeler)
+    IReadOnlyList<int> GetSessionMemberIds(int sessionId);
+    void AddSessionMember(int sessionId, int memberId);
+    void RemoveSessionMember(int sessionId, int memberId);
 
     // Üye ve aylık aidat tutarı
     IReadOnlyList<Member> GetMembers();
@@ -36,4 +55,10 @@ public interface IStudioRepository
     // Aylık ödeme kayıtları
     MembershipDue? GetDue(int memberId, string period);
     void SaveDue(MembershipDue due);
+    // Üyenin yalnızca seçilen döneme ait aidat kaydını siler; üye ve diğer dönemler korunur.
+    void DeleteDue(int memberId, string period);
+
+    // Raporlar: bir dönemin aidat kayıtları ve tarih aralığına göre toplamlar
+    IReadOnlyList<MembershipDue> GetDues(string period);
+    CollectionSummary GetCollectionSummary(DateOnly weekStart, DateOnly weekEnd, DateOnly monthStart, DateOnly monthEnd, string period);
 }

@@ -12,4 +12,13 @@ public static class InputRules
             throw new ValidationException($"{field} 0-1000000 arasında, en fazla iki ondalık basamaklı olmalıdır.");
         return value.Value;
     }
+
+    // Salon, eğitmen ve ders türü adlarını kırpar; boş veya 2-100 karakter dışındaki adları reddeder.
+    public static string Name(string? value, string field)
+    {
+        var trimmed = value?.Trim() ?? "";
+        if (trimmed.Length < 2 || trimmed.Length > 100)
+            throw new ValidationException($"{field} boş olamaz; 2-100 karakter olmalıdır.");
+        return trimmed;
+    }
 }

@@ -32,6 +32,41 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
     public IReadOnlyList<LessonType> GetLessonTypes() => Query("SELECT id, name FROM studio.lesson_types ORDER BY id",
         row => new LessonType(row.GetInt32(0), row.GetString(1)));
 
+    // Salon ekleme / ad güncelleme / silme. Update yardımcısı etkilenen satır yoksa "Kayıt bulunamadı" hatası verir.
+    public Room AddRoom(string name) => Query("INSERT INTO studio.rooms (name) VALUES (@name) RETURNING id, name",
+        row => new Room(row.GetInt32(0), row.GetString(1)), ("name", name)).Single();
+    public void UpdateRoomName(int id, string name) => Update("UPDATE studio.rooms SET name = @name WHERE id = @id",
+        ("name", name), ("id", id));
+    public void DeleteRoom(int id) => Update("DELETE FROM studio.rooms WHERE id = @id", ("id", id));
+
+    // Eğitmen ekleme / ad güncelleme / silme
+    public Trainer AddTrainer(string name, decimal hourlyFee) => Query("""
+        INSERT INTO studio.trainers (name, hourly_fee) VALUES (@name, @fee)
+        RETURNING id, name, hourly_fee
+        """, ReadTrainer, ("name", name), ("fee", hourlyFee)).Single();
+    public void UpdateTrainerName(int id, string name) => Update("UPDATE studio.trainers SET name = @name WHERE id = @id",
+        ("name", name), ("id", id));
+    public void DeleteTrainer(int id) => Update("DELETE FROM studio.trainers WHERE id = @id", ("id", id));
+
+    // Ders türü ekleme / ad güncelleme / silme
+    public LessonType AddLessonType(string name) => Query("INSERT INTO studio.lesson_types (name) VALUES (@name) RETURNING id, name",
+        row => new LessonType(row.GetInt32(0), row.GetString(1)), ("name", name)).Single();
+    public void UpdateLessonTypeName(int id, string name) => Update("UPDATE studio.lesson_types SET name = @name WHERE id = @id",
+        ("name", name), ("id", id));
+    public void DeleteLessonType(int id)
+    {
+        // Üyelerin bu derse ait seçimleri ve ders türü aynı transaction içinde silinir.
+        using var connection = dataSource.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var enrollments = new NpgsqlCommand("DELETE FROM studio.enrollments WHERE lesson_type_id = @id", connection, transaction);
+        enrollments.Parameters.AddWithValue("id", id);
+        enrollments.ExecuteNonQuery();
+        using var lesson = new NpgsqlCommand("DELETE FROM studio.lesson_types WHERE id = @id", connection, transaction);
+        lesson.Parameters.AddWithValue("id", id);
+        if (lesson.ExecuteNonQuery() == 0) throw new KeyNotFoundException("Ders türü bulunamadı.");
+        transaction.Commit();
+    }
+
     // Ders programı
     public IReadOnlyList<Session> GetSessions(DateOnly? date = null, int? roomId = null)
     {
@@ -56,6 +91,31 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         lesson_type_id = @lesson, room_id = @room, trainer_id = @trainer WHERE id = @id
         """, ("date", session.Date), ("time", session.Time), ("lesson", session.LessonTypeId),
         ("room", session.RoomId), ("trainer", session.TrainerId), ("id", session.Id));
+    public void DeleteSession(int id)
+    {
+        // Oturuma kayıtlı üyeler ve oturum aynı transaction içinde silinir.
+        using var connection = dataSource.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var members = new NpgsqlCommand("DELETE FROM studio.session_members WHERE session_id = @id", connection, transaction);
+        members.Parameters.AddWithValue("id", id);
+        members.ExecuteNonQuery();
+        using var session = new NpgsqlCommand("DELETE FROM studio.sessions WHERE id = @id", connection, transaction);
+        session.Parameters.AddWithValue("id", id);
+        if (session.ExecuteNonQuery() == 0) throw new KeyNotFoundException("Oturum bulunamadı.");
+        transaction.Commit();
+    }
+
+    // Üye–oturum kayıtları
+    public IReadOnlyList<int> GetSessionMemberIds(int sessionId) => Query(
+        "SELECT member_id FROM studio.session_members WHERE session_id = @id ORDER BY member_id",
+        row => row.GetInt32(0), ("id", sessionId));
+    public void AddSessionMember(int sessionId, int memberId) => Update(
+        "INSERT INTO studio.session_members (session_id, member_id) VALUES (@session, @member)",
+        ("session", sessionId), ("member", memberId));
+    // Sadece bu üye–oturum eşleşmesi silinir; üye ve oturum korunur.
+    public void RemoveSessionMember(int sessionId, int memberId) => Update(
+        "DELETE FROM studio.session_members WHERE session_id = @session AND member_id = @member",
+        ("session", sessionId), ("member", memberId));
 
     // Üye ve aylık aidat tutarı
     public IReadOnlyList<Member> GetMembers() => Query("SELECT id, name, monthly_fee FROM studio.members ORDER BY id", ReadMember);
@@ -80,6 +140,7 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         // Ters sırada silinirse veritabanı foreign key hatası verir
         string[] commands =
         [
+            "DELETE FROM studio.session_members WHERE member_id = @id",
             "DELETE FROM studio.enrollments WHERE member_id = @id",
             "DELETE FROM studio.membership_dues WHERE member_id = @id",
             "DELETE FROM studio.members WHERE id = @id"
@@ -121,14 +182,47 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
 
     // Aylık ödeme kayıtları
     public MembershipDue? GetDue(int memberId, string period) => Query("""
-        SELECT member_id, period, amount, is_paid FROM studio.membership_dues
+        SELECT member_id, period, amount, is_paid, paid_at FROM studio.membership_dues
         WHERE member_id = @id AND period = @period
-        """, row => new MembershipDue(row.GetInt32(0), row.GetString(1), row.GetDecimal(2), row.GetBoolean(3)),
+        """, ReadDue,
         ("id", memberId), ("period", period)).SingleOrDefault();
     public void SaveDue(MembershipDue due) => Update("""
-        INSERT INTO studio.membership_dues (member_id, period, amount, is_paid) VALUES (@id, @period, @amount, @paid)
-        ON CONFLICT (member_id, period) DO UPDATE SET amount = EXCLUDED.amount, is_paid = EXCLUDED.is_paid
-        """, ("id", due.MemberId), ("period", due.Period), ("amount", due.Amount), ("paid", due.IsPaid));
+        INSERT INTO studio.membership_dues (member_id, period, amount, is_paid, paid_at)
+        VALUES (@id, @period, @amount, @paid, @paidAt)
+        ON CONFLICT (member_id, period) DO UPDATE
+        SET amount = EXCLUDED.amount, is_paid = EXCLUDED.is_paid, paid_at = EXCLUDED.paid_at
+        """, ("id", due.MemberId), ("period", due.Period), ("amount", due.Amount), ("paid", due.IsPaid),
+        ("paidAt", due.PaidAt.HasValue ? (object)due.PaidAt.Value : DBNull.Value));
+    // Sadece üye + dönem eşleşen tek aidat kaydı silinir.
+    public void DeleteDue(int memberId, string period) => Update(
+        "DELETE FROM studio.membership_dues WHERE member_id = @id AND period = @period",
+        ("id", memberId), ("period", period));
+
+    // Raporlar
+    public IReadOnlyList<MembershipDue> GetDues(string period) => Query("""
+        SELECT member_id, period, amount, is_paid, paid_at FROM studio.membership_dues
+        WHERE period = @period ORDER BY member_id
+        """, ReadDue, ("period", period));
+
+    // Performans: kayıtları tek tek uygulamaya çekip toplamak yerine, toplamlar veritabanında
+    // tek bir sorguda SUM ... FILTER ile hesaplanır. Tahsilat = ödenmiş, bekleyen = ödenmemiş kayıtlar.
+    public CollectionSummary GetCollectionSummary(DateOnly weekStart, DateOnly weekEnd, DateOnly monthStart, DateOnly monthEnd, string period) => Query("""
+        SELECT
+            COALESCE(SUM(amount) FILTER (WHERE is_paid AND paid_at BETWEEN @ws AND @we), 0),
+            COUNT(*) FILTER (WHERE is_paid AND paid_at BETWEEN @ws AND @we),
+            COALESCE(SUM(amount) FILTER (WHERE is_paid AND paid_at BETWEEN @ms AND @me), 0),
+            COUNT(*) FILTER (WHERE is_paid AND paid_at BETWEEN @ms AND @me),
+            COALESCE(SUM(amount) FILTER (WHERE NOT is_paid AND period = @period), 0),
+            COUNT(*) FILTER (WHERE NOT is_paid AND period = @period),
+            COALESCE(SUM(amount) FILTER (WHERE NOT is_paid), 0),
+            COUNT(*) FILTER (WHERE NOT is_paid)
+        FROM studio.membership_dues
+        """, row => new CollectionSummary(
+            row.GetDecimal(0), (int)row.GetInt64(1),
+            row.GetDecimal(2), (int)row.GetInt64(3),
+            row.GetDecimal(4), (int)row.GetInt64(5),
+            row.GetDecimal(6), (int)row.GetInt64(7)),
+        ("ws", weekStart), ("we", weekEnd), ("ms", monthStart), ("me", monthEnd), ("period", period)).Single();
 
     private List<T> Query<T>(string sql, Func<NpgsqlDataReader, T> map, params (string Name, object Value)[] parameters)
     {
@@ -150,6 +244,8 @@ public class PostgresStudioRepository(NpgsqlDataSource dataSource) : IStudioRepo
         return command;
     }
     private static Trainer ReadTrainer(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1), row.GetDecimal(2));
+    private static MembershipDue ReadDue(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1), row.GetDecimal(2),
+        row.GetBoolean(3), row.IsDBNull(4) ? null : row.GetFieldValue<DateOnly>(4));
     private static Member ReadMember(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetString(1), row.GetDecimal(2));
     private static Session ReadSession(NpgsqlDataReader row) => new(row.GetInt32(0), row.GetFieldValue<DateOnly>(1),
         row.GetFieldValue<TimeOnly>(2), row.GetInt32(3), row.GetInt32(4), row.GetInt32(5));
