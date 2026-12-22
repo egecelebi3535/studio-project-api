@@ -3,7 +3,7 @@
 Bir pilates/yoga stüdyosunun üyelerini, salonlarını, eğitmenlerini, ders programını,
 aidatlarını ve tahsilat raporlarını yöneten .NET 10 Web API.
 İnternet Programcılığı I ve Yazılım Mimarisi dersleri için hazırlanan tek projenin backend kısmıdır.
-Arayüz: Studio Management UI reposu (React + Vite).
+Arayüz: [studio-project-ui](https://github.com/egecelebi3535/studio-project-ui) (React + Vite).
 
 ## Başlangıç reposu
 
