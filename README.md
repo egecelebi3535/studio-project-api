@@ -8,7 +8,7 @@ Arayüz: [studio-project-ui](https://github.com/egecelebi3535/studio-project-ui)
 ## Başlangıç reposu
 
 Proje, [goncakoprulu/studio-management-api](https://github.com/goncakoprulu/studio-management-api)
-reposundan başlatıldı. Bu repodaki ilk commit (`Explain the API source files in Turkish`)
+reposundan başlatıldı. `Explain the API source files in Turkish` commit'i ve ondan önceki commit'ler
 hocanın hazır kodudur; sonraki commit'ler benim eklediklerimdir.
 Başlangıç reposunun kendi açıklaması: [docs/BASLANGIC-README.md](docs/BASLANGIC-README.md).
 
