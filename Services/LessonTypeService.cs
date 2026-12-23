@@ -17,7 +17,7 @@ public class LessonTypeService(IStudioRepository repository)
 
     public LookupDto Create(CatalogRequest request)
     {
-        var name = InputRules.Name(request.Name, "Ders türü adı");
+        var name = InputRules.Name(request.Name, "Ders türü adı", requireLetter: true);
         EnsureUniqueName(name, null);
         var lesson = repository.AddLessonType(name);
         return new LookupDto(lesson.Id, lesson.Name);
@@ -26,7 +26,7 @@ public class LessonTypeService(IStudioRepository repository)
     public LookupDto Update(int id, CatalogRequest request)
     {
         GetRequiredLessonType(id);
-        var name = InputRules.Name(request.Name, "Ders türü adı");
+        var name = InputRules.Name(request.Name, "Ders türü adı", requireLetter: true);
         EnsureUniqueName(name, id);
         repository.UpdateLessonTypeName(id, name);
         return new LookupDto(id, name);

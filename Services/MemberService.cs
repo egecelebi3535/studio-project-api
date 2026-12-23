@@ -36,11 +36,6 @@ public class MemberService(IStudioRepository repository)
     internal Member GetRequiredMember(int id) => repository.GetMember(id) ?? throw new KeyNotFoundException("Üye bulunamadı.");
     private static MemberDto ToDto(Member member) => new(member.Id, member.Name);
 
-    private static string ValidateName(string? name)
-    {
-        var trimmed = name?.Trim() ?? "";
-        if (trimmed.Length < 2 || trimmed.Length > 100)
-            throw new ValidationException("Üye adı boş olamaz; 2-100 karakter olmalıdır.");
-        return trimmed;
-    }
+    // Üye adı boş olamaz, 2-100 karakter olmalı ve en az bir harf içermeli.
+    private static string ValidateName(string? name) => InputRules.Name(name, "Üye adı", requireLetter: true);
 }

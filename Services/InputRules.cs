@@ -13,12 +13,15 @@ public static class InputRules
         return value.Value;
     }
 
-    // Salon, eğitmen ve ders türü adlarını kırpar; boş veya 2-100 karakter dışındaki adları reddeder.
-    public static string Name(string? value, string field)
+    // Adları kırpar; boş veya 2-100 karakter dışındaki adları reddeder.
+    // requireLetter: üye, eğitmen ve ders türü adı yalnızca rakamlardan oluşamaz (ör. "123" kabul edilmez).
+    public static string Name(string? value, string field, bool requireLetter = false)
     {
         var trimmed = value?.Trim() ?? "";
         if (trimmed.Length < 2 || trimmed.Length > 100)
             throw new ValidationException($"{field} boş olamaz; 2-100 karakter olmalıdır.");
+        if (requireLetter && !trimmed.Any(char.IsLetter))
+            throw new ValidationException($"{field} yalnızca rakam veya işaretten oluşamaz; en az bir harf içermelidir.");
         return trimmed;
     }
 }

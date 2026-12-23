@@ -30,7 +30,7 @@ public class TrainerService(IStudioRepository repository)
 
     public LookupDto Create(TrainerRequest request)
     {
-        var name = InputRules.Name(request.Name, "Eğitmen adı");
+        var name = InputRules.Name(request.Name, "Eğitmen adı", requireLetter: true);
         var fee = InputRules.Money(request.HourlyFee, "Saatlik ücret");
         var trainer = repository.AddTrainer(name, fee);
         return new LookupDto(trainer.Id, trainer.Name);
@@ -39,7 +39,7 @@ public class TrainerService(IStudioRepository repository)
     public LookupDto Update(int id, CatalogRequest request)
     {
         GetRequiredTrainer(id);
-        var name = InputRules.Name(request.Name, "Eğitmen adı");
+        var name = InputRules.Name(request.Name, "Eğitmen adı", requireLetter: true);
         repository.UpdateTrainerName(id, name);
         return new LookupDto(id, name);
     }
