@@ -93,3 +93,7 @@ Swagger'da örnek kontroller:
 - `deleteRoom` → id `1` → **409** "Salon 1 salonuna bağlı … oturum var"
 - `createRoom` → `{"name": ""}` → **400**
 - `deleteMember` → var olmayan id → **404**
+
+## Sunum sonrası değişiklikler
+
+Sunumdan sonra projeye yeni bir özellik eklenmedi ve kodda düzeltme yapılmadı. Uygulama sunumda gösterilen haliyle teslim edilmiştir.
