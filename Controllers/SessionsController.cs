@@ -38,4 +38,32 @@ public class SessionsController(SessionService service) : ControllerBase
     {
         return Ok(service.Update(id, request));
     }
+
+    // Oturuma kayıtlı üyeler. Adres: GET /api/sessions/getSessionMembers/{id}
+    [HttpGet("getSessionMembers/{id:int}")]
+    public ActionResult<IReadOnlyList<LookupDto>> GetMembers(int id)
+    {
+        return Ok(service.GetMembers(id));
+    }
+
+    // Üyeyi oturuma kaydet. Adres: POST /api/sessions/addSessionMember/{id}
+    [HttpPost("addSessionMember/{id:int}")]
+    public ActionResult<IReadOnlyList<LookupDto>> AddMember(int id, SessionMemberRequest request)
+    {
+        return Ok(service.AddMember(id, request));
+    }
+
+    // Yanlış üye–oturum kaydını kaldır. Adres: DELETE /api/sessions/removeSessionMember/{id}/{memberId}
+    [HttpDelete("removeSessionMember/{id:int}/{memberId:int}")]
+    public ActionResult<IReadOnlyList<LookupDto>> RemoveMember(int id, int memberId)
+    {
+        return Ok(service.RemoveMember(id, memberId));
+    }
+
+    // Oturum silme. Adres: DELETE /api/sessions/deleteSession/{id}
+    [HttpDelete("deleteSession/{id:int}")]
+    public ActionResult<SessionDto> Delete(int id)
+    {
+        return Ok(service.Delete(id));
+    }
 }

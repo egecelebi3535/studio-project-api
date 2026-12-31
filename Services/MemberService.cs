@@ -20,14 +20,22 @@ public class MemberService(IStudioRepository repository)
         return GetById(id);
     }
 
+    // Verilen id'ye sahip üyeyi siler ve silinen üyenin bilgisini döndürür.
+    public MemberDto Delete(int id)
+    {
+        // Üyenin var olup olmadığını kontrol eder. Yoksa "Üye bulunamadı." hatası fırlatır ve API 404 döner.
+        var member = GetRequiredMember(id);
+
+        // Silme işini Repository katmanına devreder. Service veritabanını bilmez, sadece Repository'yi çağırır.
+        repository.DeleteMember(id);
+
+        // Silinen üyenin bilgisini DTO olarak döndürür. Arayüz bu bilgiyle "X silindi" mesajı gösterebilir.
+        return ToDto(member);
+    }
+
     internal Member GetRequiredMember(int id) => repository.GetMember(id) ?? throw new KeyNotFoundException("Üye bulunamadı.");
     private static MemberDto ToDto(Member member) => new(member.Id, member.Name);
 
-    private static string ValidateName(string? name)
-    {
-        var trimmed = name?.Trim() ?? "";
-        if (trimmed.Length < 2 || trimmed.Length > 100)
-            throw new ValidationException("Üye adı boş olamaz; 2-100 karakter olmalıdır.");
-        return trimmed;
-    }
+    // Üye adı boş olamaz, 2-100 karakter olmalı ve en az bir harf içermeli.
+    private static string ValidateName(string? name) => InputRules.Name(name, "Üye adı", requireLetter: true);
 }

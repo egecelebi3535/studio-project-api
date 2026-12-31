@@ -38,6 +38,16 @@ public class MembersController(
         return Ok(members.Update(id, request));
     }
 
+    // HTTP DELETE isteğini karşılar. Adres: /api/members/deleteMember/{id}
+    // {id:int} adresin sonundaki sayıyı id parametresine aktarır; sayı olmayan değerler kabul edilmez.
+    [HttpDelete("deleteMember/{id:int}")]
+    public ActionResult<MemberDto> Delete(int id)
+    {
+        // Silme işini MemberService'e devreder ve silinen üyeyi 200 OK ile döndürür.
+        // Üye yoksa Service hata fırlatır, ApiExceptionFilter bunu 404 Not Found cevabına çevirir.
+        return Ok(members.Delete(id));
+    }
+
     [HttpGet("getMemberLessons/{id:int}")]
     public ActionResult<MemberLessonsDto> GetLessons(int id)
     {
@@ -72,5 +82,12 @@ public class MembersController(
     public ActionResult<MembershipDueDto> UpdateDue(int id, string period, MembershipDueRequest request)
     {
         return Ok(fees.UpdateDue(id, period, request));
+    }
+
+    // Hatalı dönem aidatını silme. Adres: DELETE /api/members/deleteMemberDue/{id}/{period}
+    [HttpDelete("deleteMemberDue/{id:int}/{period}")]
+    public ActionResult<MembershipDueDto> DeleteDue(int id, string period)
+    {
+        return Ok(fees.DeleteDue(id, period));
     }
 }

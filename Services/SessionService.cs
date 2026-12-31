@@ -43,6 +43,50 @@ public class SessionService(IStudioRepository repository, StudioClock clock)
         return ToDto(session);
     }
 
+    // Oturumu siler ve silinen oturumun bilgisini döndürür; oturum yoksa 404.
+    public SessionDto Delete(int id)
+    {
+        var deleted = GetById(id);
+        repository.DeleteSession(id);
+        return deleted;
+    }
+
+    // Oturuma kayıtlı üyeleri listeler.
+    public IReadOnlyList<LookupDto> GetMembers(int sessionId)
+    {
+        GetById(sessionId); // oturum yoksa 404
+        return repository.GetSessionMemberIds(sessionId)
+            .Select(id => repository.GetMember(id))
+            .Where(member => member is not null)
+            .Select(member => new LookupDto(member!.Id, member.Name))
+            .ToArray();
+    }
+
+    // Üyeyi oturuma kaydeder. Aynı üye aynı oturuma iki kez kaydedilemez.
+    public IReadOnlyList<LookupDto> AddMember(int sessionId, SessionMemberRequest request)
+    {
+        GetById(sessionId);
+        // 1️⃣ 5 numaralı ders var mı? Yoksa hata (404), dur.
+        if (repository.GetMember(request.MemberId) is null)
+            throw new ValidationException("Seçilen üye mevcut değil.");
+        // 2️⃣ üye var mı? Yoksa hata (400), dur.
+        if (repository.GetSessionMemberIds(sessionId).Contains(request.MemberId))
+            throw new ValidationException("Bu üye zaten bu oturuma kayıtlı.");
+        // 3️⃣ üye zaten bu derste mi? Evetse hata (400), dur
+        repository.AddSessionMember(sessionId, request.MemberId);
+        return GetMembers(sessionId);
+    }
+
+    // Yanlış üye–oturum kaydını kaldırır. Üye, oturum ve diğer kayıtlar korunur.
+    public IReadOnlyList<LookupDto> RemoveMember(int sessionId, int memberId)
+    {
+        GetById(sessionId);
+        if (!repository.GetSessionMemberIds(sessionId).Contains(memberId))
+            throw new KeyNotFoundException("Bu üye bu oturuma kayıtlı değil.");
+        repository.RemoveSessionMember(sessionId, memberId);
+        return GetMembers(sessionId);
+    }
+
     private Session ValidateAndMap(int id, SessionRequest request)
     {
         if (request.Date is null || request.Date == DateOnly.MinValue)
